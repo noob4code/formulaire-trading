@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Nouveau trade</title>
+<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --fg: var(--tg-theme-text-color, #1b1b1f);
+    --muted: var(--tg-theme-hint-color, #8a8a93);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-fg: var(--tg-theme-button-text-color, #ffffff);
+    --long: #1f9d55;
+    --short: #d64545;
+    --err: #d64545;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 12px 14px 90px; background: var(--bg); color: var(--fg);
+         font: 16px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  section { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .seg { display: flex; gap: 6px; }
+  .seg button, .chip { flex: 1; border: 1.5px solid transparent; background: var(--bg); color: var(--fg);
+         border-radius: 9px; padding: 10px 6px; font-size: 15px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { flex: 0 0 auto; padding: 7px 11px; font-weight: 500; font-size: 14px; }
+  .on { border-color: var(--accent) !important; background: var(--accent) !important; color: var(--accent-fg) !important; }
+  #bLong.on { background: var(--long) !important; border-color: var(--long) !important; }
+  #bShort.on { background: var(--short) !important; border-color: var(--short) !important; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .row label { width: 46px; color: var(--muted); font-size: 14px; }
+  input { flex: 1; min-width: 0; font-size: 17px; padding: 9px 10px; border-radius: 9px;
+          border: 1.5px solid transparent; background: var(--bg); color: var(--fg); }
+  input:focus { outline: none; border-color: var(--accent); }
+  input.bad { border-color: var(--err); }
+  .info { font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 18px; }
+  .r { font-size: 13px; color: var(--muted); width: 58px; text-align: right; }
+  .small { font-size: 13px; padding: 6px 9px; }
+  #resume { font-size: 14px; white-space: pre-line; }
+  #envoyerHors { display: none; width: 100%; margin-top: 8px; padding: 13px; border: 0; border-radius: 10px;
+                 background: var(--accent); color: var(--accent-fg); font-size: 16px; font-weight: 600; }
+  .hidden { display: none !important; }
+  .aide { font-size: 13px; color: var(--muted); margin: 0 2px 10px; }
+  h2 { display: flex; align-items: center; gap: 8px; }
+  .num { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); color: var(--bg);
+         align-items: center; justify-content: center; font-size: 12px; }
+  section.ok .num { background: var(--long); }
+  .etat { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+          text-transform: none; letter-spacing: 0; }
+  .etat.afaire { background: #f2994a22; color: #d9822b; }
+  .etat.fait { background: #1f9d5522; color: var(--long); }
+  .etat.faux { background: #d6454522; color: var(--err); }
+  section.faux { box-shadow: inset 0 0 0 1.5px var(--err); }
+  .sous { font-size: 12px; color: var(--muted); margin: 8px 0 6px; }
+  .msg { color: var(--err); font-size: 13px; margin-top: 6px; }
+  .msg:empty { display: none; }
+  details { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  summary { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; text-transform: uppercase;
+            letter-spacing: .05em; color: var(--muted); font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary:after { content: "+"; font-size: 16px; line-height: 12px; }
+  details[open] summary:after { content: "-"; }
+  .resumeOpt { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .opt .row input { margin-top: 0; }
+  #manque { color: #d9822b; font-size: 14px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="aide">Les étapes <b>1 à 5</b> sont obligatoires. Les options en bas sont déjà réglées par défaut.</div>
+
+<section id="s1">
+  <h2><span class="num">1</span>Sens<span class="etat" id="e1"></span></h2>
+  <div class="seg">
+    <button id="bLong" class="on" onclick="setSens('long')">Long</button>
+    <button id="bShort" onclick="setSens('short')">Short</button>
+  </div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>Actif<span class="etat" id="e2"></span></h2>
+  <div id="blocRecents"><div class="sous">Derniers tradés</div><div class="chips" id="recents"></div></div>
+  <div class="row"><input id="actif" placeholder="Autre actif (ex. SOL)" autocapitalize="characters" oninput="choisirActif(this.value, true)"></div>
+  <div class="info">USDC par défaut quand le contrat existe (frais plus bas). Écris SOLUSDT pour forcer l'USDT.</div>
+  <div class="info" id="prixInfo"></div>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>Entrée<span class="etat" id="e3"></span></h2>
+  <div class="seg">
+    <button id="bPlage" class="on" onclick="setType('plage')">Plage</button>
+    <button id="bMarche" onclick="setType('marche')">Au marché</button>
+  </div>
+  <div id="zonePlage">
+    <div class="row"><label>Entre</label><input id="p1" inputmode="decimal" oninput="maj()"></div>
+    <div class="row"><label>et</label><input id="p2" inputmode="decimal" oninput="maj()"></div>
+    <div class="chips" style="margin-top:8px" id="rapidesPlage"></div>
+  </div>
+  <div class="msg" id="m3"></div>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>Stop<span class="etat" id="e4"></span></h2>
+  <div class="row"><label>SL</label><input id="sl" inputmode="decimal" oninput="maj()"><span class="r" id="slInfo"></span></div>
+  <div class="chips" style="margin-top:8px" id="rapidesSL"></div>
+  <div class="msg" id="m4"></div>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>Take profit<span class="etat" id="e5"></span></h2>
+  <div class="row"><label>TP1</label><input id="tp0" inputmode="decimal" oninput="maj()"><span class="r" id="r0"></span></div>
+  <div class="row" id="ligneTp1"><label>TP2</label><input id="tp1" inputmode="decimal" placeholder="facultatif" oninput="maj()"><span class="r" id="r1"></span></div>
+  <div class="row" id="ligneTp2"><label>TP3</label><input id="tp2" inputmode="decimal" placeholder="facultatif" oninput="maj()"><span class="r" id="r2"></span></div>
+  <div class="chips" style="margin-top:8px">
+    <button class="chip" onclick="tpR(1)">1 R</button>
+    <button class="chip" onclick="tpR(1.5)">1,5 R</button>
+    <button class="chip" onclick="tpR(2)">2 R</button>
+    <button class="chip" onclick="tpR(3)">3 R</button>
+    <button class="chip" onclick="tpR(4)">4 R</button>
+    <button class="chip" onclick="effacerTp()">Effacer</button>
+  </div>
+  <div class="info">1 TP obligatoire, jusqu'à 3. Les boutons R remplissent le prochain TP vide d'après l'entrée et le stop.</div>
+  <div class="msg" id="m5"></div>
+</section>
+
+<details id="options">
+  <summary><span>Options (facultatif)</span><span class="resumeOpt" id="resumeOpt"></span></summary>
+  <div class="opt">
+    <div id="blocOrdres"><div class="sous">Nombre d'ordres de la plage</div><div class="chips" id="ordres"></div></div>
+    <div class="sous">Risque du trade</div><div class="chips" id="risques"></div>
+    <div id="blocTags"><div class="sous">Étiquette</div><div class="chips" id="etiquettes"></div></div>
+    <div class="sous">Note</div>
+    <div class="row" style="margin-top:0"><input id="note" placeholder="Pourquoi ce trade ?" maxlength="300" oninput="maj()"></div>
+  </div>
+</details>
+
+<section>
+  <h2>Résumé</h2>
+  <div id="resume">-</div>
+  <div id="manque"></div>
+  <button id="envoyerHors" onclick="envoyer()">Préparer le trade</button>
+</section>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+const dansTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
+const q = new URLSearchParams(location.search);
+const liste = k => (q.get(k) || "").split(",").map(x => x.trim()).filter(Boolean);
+const REC = liste("rec").slice(0, 10);
+const R_DEF = parseFloat(q.get("r") || "5");
+const R_MAX = parseFloat(q.get("rmax") || "10");
+const N_DEF = parseInt(q.get("n") || "10", 10);
+const TAGS = liste("tags");
+
+const S = { sens: "long", actif: "", type: "plage", r: R_DEF, n: N_DEF, tags: new Set(), prix: null };
+
+function el(id) { return document.getElementById(id); }
+function num(id) {
+  const v = el(id).value.replace(/['’\s]/g, "").replace(",", ".");
+  const x = parseFloat(v);
+  return isFinite(x) && x > 0 ? x : null;
+}
+function arr(x, ref) {  // environ 5 chiffres significatifs
+  if (x == null) return "";
+  const d = Math.max(0, 4 - Math.floor(Math.log10(ref || x)));
+  return (+x.toFixed(Math.min(d, 8))).toString();
+}
+function txt(x) { return x == null ? "-" : arr(x).replace(".", ","); }
+function sgn() { return S.sens === "long" ? 1 : -1; }
+
+function chips(id, valeurs, actif, clic, libelle) {
+  const z = el(id); z.innerHTML = "";
+  valeurs.forEach(v => {
+    const b = document.createElement("button");
+    b.className = "chip" + (actif(v) ? " on" : "");
+    b.textContent = libelle ? libelle(v) : v;
+    b.onclick = () => { clic(v); maj(); };
+    z.appendChild(b);
+  });
+}
+
+function dessiner() {
+  const s = sgn();
+  el("bLong").classList.toggle("on", s > 0);
+  el("bShort").classList.toggle("on", s < 0);
+  el("bPlage").classList.toggle("on", S.type === "plage");
+  el("bMarche").classList.toggle("on", S.type === "marche");
+  el("zonePlage").classList.toggle("hidden", S.type !== "plage");
+  el("blocOrdres").classList.toggle("hidden", S.type !== "plage");
+  el("blocRecents").classList.toggle("hidden", !REC.length);
+  el("blocTags").classList.toggle("hidden", !TAGS.length);
+  const choix = v => { el("actif").value = ""; choisirActif(v); };
+  chips("recents", REC, v => S.actif === v, choix);
+  chips("ordres", [3, 5, 10], v => S.n === v, v => S.n = v, v => v + " ordres");
+  chips("risques", [3, 5, 7, 10].filter(v => v <= R_MAX), v => S.r === v, v => S.r = v, v => v + " %");
+  chips("etiquettes", TAGS, v => S.tags.has(v), v => S.tags.has(v) ? S.tags.delete(v) : S.tags.add(v), v => "#" + v);
+  chips("rapidesPlage", [[0, 1], [1, 2], [2, 4], [3, 6]], () => false, v => {
+    if (!S.prix) { el("m3").textContent = "Prix actuel inconnu : tape les deux prix."; return; }
+    el("p1").value = arr(S.prix * (1 - s * v[0] / 100), S.prix);
+    el("p2").value = arr(S.prix * (1 - s * v[1] / 100), S.prix);
+  }, v => (v[0] ? (s > 0 ? "-" : "+") + v[0] : "0") + " à " + (s > 0 ? "-" : "+") + v[1] + " %");
+  chips("rapidesSL", [0.5, 1, 2, 3, 5], () => false, v => {
+    const ref = refStop(); if (!ref) return;
+    el("sl").value = arr(ref * (1 - s * v / 100), ref);
+  }, v => (s > 0 ? "-" : "+") + String(v).replace(".", ",") + " %");
+  el("resumeOpt").textContent = "risque " + S.r + " %" + (S.type === "plage" ? ", " + S.n + " ordres" : "") +
+    (S.tags.size ? ", #" + [...S.tags].join(" #") : "") + (el("note").value.trim() ? ", note" : "");
+}
+
+function setSens(v) { S.sens = v; maj(); }
+function setType(v) { S.type = v; maj(); }
+
+let minuteur = null;
+function choisirActif(v, tape) {
+  S.actif = (v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  S.prix = null;
+  clearTimeout(minuteur);
+  minuteur = setTimeout(lirePrix, tape ? 600 : 0);
+  maj();
+}
+// sans monnaie precisee, l'assistant choisit USDC si le contrat existe, sinon USDT
+function symbole() { return S.actif; }
+async function prixDe(sym) {
+  const r = await fetch("https://fapi.binance.com/fapi/v1/ticker/price?symbol=" + sym);
+  const j = await r.json();
+  return j.price ? parseFloat(j.price) : null;
+}
+async function lirePrix() {
+  const a = S.actif;
+  if (!a) { el("prixInfo").textContent = ""; return; }
+  const essais = /(USDT|USDC)$/.test(a) ? [a] : [a + "USDC", a + "USDT"];
+  try {
+    for (const sym of essais) {
+      const p = await prixDe(sym);
+      if (S.actif !== a) return;
+      if (p) { S.prix = p; el("prixInfo").textContent = "Prix actuel " + sym + " : " + txt(p); maj(); return; }
+    }
+    el("prixInfo").textContent = a + " : actif inconnu sur Binance Futures ?";
+  } catch (e) {
+    el("prixInfo").textContent = a + " : prix indisponible (l'assistant le vérifiera)";
+  }
+  maj();
+}
+setInterval(() => { if (S.actif) lirePrix(); }, 5000);
+
+function refStop() {  // le stop se mesure depuis le bout loin de la plage, ou le prix actuel
+  if (S.type === "plage") {
+    const a = num("p1"), b = num("p2");
+    if (a && b) return sgn() > 0 ? Math.min(a, b) : Math.max(a, b);
+  }
+  return S.prix;
+}
+function prixMoyen() {
+  if (S.type === "plage") { const a = num("p1"), b = num("p2"); return a && b ? (a + b) / 2 : null; }
+  return S.prix;
+}
+function tps() { return [0, 1, 2].map(k => num("tp" + k)).filter(x => x); }
+function tpR(r) {
+  const moy = prixMoyen(), sl = num("sl");
+  if (!moy || !sl) { el("m5").textContent = "Remplis d'abord l'entrée (3) et le stop (4)."; return; }
+  for (let k = 0; k < 3; k++) if (!num("tp" + k)) { el("tp" + k).value = arr(moy + sgn() * r * Math.abs(moy - sl), moy); break; }
+  maj();
+}
+function effacerTp() { [0, 1, 2].forEach(k => el("tp" + k).value = ""); maj(); }
+
+// Etat de chaque etape obligatoire : "fait", "afaire" (vide) ou un message d'erreur
+function valider() {
+  const s = sgn(), E = { 1: "fait" };
+  E[2] = S.actif ? "fait" : "afaire";
+  let proche = null, loin = null;
+  if (S.type === "plage") {
+    const a = num("p1"), b = num("p2"), va = el("p1").value.trim(), vb = el("p2").value.trim();
+    if ((va && !a) || (vb && !b)) E[3] = "Prix illisible.";
+    else if (!a || !b) E[3] = "afaire";
+    else if (a === b) E[3] = "Les deux prix sont identiques.";
+    else { E[3] = "fait"; proche = s > 0 ? Math.max(a, b) : Math.min(a, b); loin = s > 0 ? Math.min(a, b) : Math.max(a, b); }
+  } else { E[3] = "fait"; proche = loin = S.prix; }
+  const sl = num("sl");
+  if (el("sl").value.trim() && !sl) E[4] = "Prix illisible.";
+  else if (!sl) E[4] = "afaire";
+  else if (loin && s * (loin - sl) <= 0) E[4] = "Le stop doit être " + (s > 0 ? "sous" : "au-dessus de") + " l'entrée.";
+  else E[4] = "fait";
+  const t = tps();
+  const illisible = [0, 1, 2].some(k => el("tp" + k).value.trim() && !num("tp" + k));
+  if (illisible) E[5] = "Prix illisible.";
+  else if (!num("tp0")) E[5] = t.length ? "Commence par TP1." : "afaire";
+  else {
+    const faux = t.findIndex(x => proche && s * (x - proche) <= 0);
+    E[5] = faux >= 0 ? "Le TP" + (faux + 1) + " doit être " + (s > 0 ? "au-dessus de" : "sous") + " l'entrée." : "fait";
+  }
+  ["p1", "p2", "sl", "tp0", "tp1", "tp2"].forEach(id => el(id).classList.toggle("bad", el(id).value.trim() !== "" && num(id) == null));
+  return E;
+}
+const NOMS = { 2: "actif", 3: "entrée", 4: "stop", 5: "TP1" };
+
+function maj() {
+  dessiner();
+  const s = sgn(), moy = prixMoyen(), sl = num("sl"), unite = moy && sl ? Math.abs(moy - sl) : null;
+  [0, 1, 2].forEach(k => { const x = num("tp" + k); el("r" + k).textContent = x && unite ? (s * (x - moy) / unite).toFixed(1) + " R" : ""; });
+  el("slInfo").textContent = moy && sl ? (Math.abs(moy - sl) / moy * 100).toFixed(1) + " %" : "";
+  el("ligneTp1").classList.toggle("hidden", !num("tp0") && !num("tp1"));
+  el("ligneTp2").classList.toggle("hidden", !num("tp1") && !num("tp2"));
+  const E = valider();
+  const manque = [], fautes = [];
+  for (let k = 1; k <= 5; k++) {
+    const sec = el("s" + k), badge = el("e" + k), etat = E[k];
+    sec.classList.toggle("ok", etat === "fait");
+    sec.classList.toggle("faux", etat !== "fait" && etat !== "afaire");
+    badge.className = "etat " + (etat === "fait" ? "fait" : etat === "afaire" ? "afaire" : "faux");
+    badge.textContent = etat === "fait" ? "✓" : etat === "afaire" ? "obligatoire" : "à corriger";
+    if (k >= 3) el("m" + k).textContent = (etat !== "fait" && etat !== "afaire") ? etat : "";
+    if (etat === "afaire") manque.push(NOMS[k]);
+    else if (etat !== "fait") fautes.push(NOMS[k]);
+  }
+  const t = tps().sort((a, b) => s * (a - b));
+  let res = (s > 0 ? "LONG " : "SHORT ") + (symbole() || "?");
+  res += S.type === "plage" ? "\nPlage " + txt(num("p1")) + " - " + txt(num("p2")) + " en " + S.n + " ordres (moyenne " + txt(moy) + ")"
+                            : "\nAu marché (vers " + txt(S.prix) + ")";
+  res += "\nStop " + txt(sl) + (moy && sl ? " (" + (Math.abs(moy - sl) / moy * 100).toFixed(1).replace(".", ",") + " %)" : "");
+  res += "\n" + (t.length ? t.map((x, k) => "TP" + (k + 1) + " " + txt(x) + (unite ? " (" + (s * (x - moy) / unite).toFixed(1).replace(".", ",") + " R)" : "")).join(" - ") : "TP -");
+  res += "\nRisque " + S.r + " %" + (S.tags.size ? " - #" + [...S.tags].join(" #") : "");
+  el("resume").textContent = res;
+  const pret = !manque.length && !fautes.length;
+  const parts = [];
+  if (manque.length) parts.push("Il manque : " + manque.join(", "));
+  if (fautes.length) parts.push("À corriger : " + fautes.join(", "));
+  const texte = pret ? "Préparer le trade" : parts.join(" · ");
+  el("manque").textContent = pret ? "" : texte;
+  if (dansTelegram) {
+    tg.MainButton.setText(texte);
+    if (pret) tg.MainButton.enable(); else tg.MainButton.disable();
+    tg.MainButton.show();
+  } else {
+    el("envoyerHors").style.display = "block";
+    el("envoyerHors").textContent = texte;
+    el("envoyerHors").style.opacity = pret ? "1" : "0.45";
+  }
+  return pret;
+}
+
+function envoyer() {
+  if (!maj()) return;
+  const d = { v: 1, sens: S.sens, actif: symbole(), type: S.type, p1: num("p1"), p2: num("p2"),
+              tps: tps(), sl: num("sl"), r: S.r, n: S.n, tags: [...S.tags], note: el("note").value.trim() };
+  if (S.type === "marche") { delete d.p1; delete d.p2; delete d.n; }
+  if (dansTelegram) tg.sendData(JSON.stringify(d));
+  else el("resume").textContent = "Hors de Telegram, rien n'est envoyé. Données :\n" + JSON.stringify(d);
+}
+
+if (dansTelegram) { tg.ready(); tg.expand(); tg.MainButton.onClick(envoyer); }
+maj();
+</script>
+</body>
+</html>
